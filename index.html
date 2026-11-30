@@ -348,7 +348,21 @@
       </main>
     </div>
 
+    <dialog id="translation-warning" class="translation-warning notranslate" lang="en"
+      translate="no" aria-labelledby="translation-warning-title">
+      <h2 id="translation-warning-title">Restore the original English</h2>
+      <p>This English level test must be completed in English without translation or outside assistance. Please turn off your browser's translation feature before continuing.</p>
+      <p lang="ko" translate="no" class="notranslate">이 영어 레벨 테스트는 번역 기능이나 외부의 도움 없이 영어로 진행해야 합니다. 계속하려면 브라우저의 번역 기능을 꺼 주세요.</p>
+      <p lang="zh-Hans" translate="no" class="notranslate">本英语水平测试必须使用英语独立完成，不得使用翻译功能或外部帮助。请关闭浏览器的翻译功能后继续。</p>
+      <p>Open your browser’s translation menu and choose <strong>Show original</strong> or <strong>English (original)</strong>. Keep this page open to retain your answers. Then select <strong>Check and continue</strong>.</p>
+      <p lang="ko">브라우저 번역 메뉴에서 원문 보기 또는 영어(원문)를 선택하세요. 답을 유지하려면 페이지를 닫거나 새로고침하지 마세요. 그런 다음 아래 버튼을 누르세요.</p>
+      <p lang="zh-Hans">请在浏览器翻译菜单中选择“显示原文”或“英语（原文）”。请保持此页面打开并不要刷新，以保留答案。然后点击下方按钮。</p>
+      <button id="translation-recheck" class="primary-button" type="button" autofocus>Check and continue</button>
+      <p id="translation-recheck-status" role="status"></p>
+    </dialog>
+
     <script src="./config.js"></script>
+    <script src="./assessment-integrity.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

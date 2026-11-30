@@ -1693,6 +1693,8 @@ function showScreen(screenName) {
     }
   });
 
+  assessmentIntegrity.useRenderedScreen(screenName);
+
   if (typeof window !== "undefined") {
     window.scrollTo({ top: 0, behavior: "auto" });
   }
@@ -2177,6 +2179,7 @@ function showTransition(step, title, text, action) {
 }
 
 function beginFirstRoundFlow() {
+  assessmentIntegrity.start();
   showTransition(
     3,
     "Let's start with 12 Beginner level questions.",
@@ -2337,22 +2340,26 @@ function animateQuestionAdvance() {
     elements.questionShell.classList.add("is-fading-out");
 
     window.setTimeout(function () {
-      submitQuestion();
-      elements.questionShell.classList.remove("is-fading-out");
-
-      if (elements.screens.question.classList.contains("active")) {
-        void elements.questionShell.offsetWidth;
-        elements.questionShell.classList.add("is-fading-in");
-
-        window.setTimeout(function () {
-          elements.questionShell.classList.remove("is-fading-in");
-          state.isQuestionTransitioning = false;
-        }, QUESTION_FADE_DURATION);
-        return;
-      }
-
-      state.isQuestionTransitioning = false;
+      assessmentIntegrity.advanceWhenClear(finishAdvance);
     }, QUESTION_FADE_DURATION);
+  };
+
+  const finishAdvance = function () {
+    submitQuestion();
+    elements.questionShell.classList.remove("is-fading-out");
+
+    if (elements.screens.question.classList.contains("active")) {
+      void elements.questionShell.offsetWidth;
+      elements.questionShell.classList.add("is-fading-in");
+
+      window.setTimeout(function () {
+        elements.questionShell.classList.remove("is-fading-in");
+        state.isQuestionTransitioning = false;
+      }, QUESTION_FADE_DURATION);
+      return;
+    }
+
+    state.isQuestionTransitioning = false;
   };
 
   state.isQuestionTransitioning = true;
@@ -2392,6 +2399,7 @@ function submitQuestion() {
 
   state.questionIndex += 1;
   renderQuestion();
+  assessmentIntegrity.useRenderedScreen("question");
 }
 
 function calculatePlacementScore(grammarScore, readingResult) {
@@ -2653,6 +2661,7 @@ function startWritingTimer() {
   renderWritingTimer();
 
   state.writingTimer.intervalId = window.setInterval(function () {
+    if (!assessmentIntegrity.check()) return;
     if (state.writingTimer.remainingSeconds <= 1) {
       state.writingTimer.remainingSeconds = 0;
       state.writingTimer.expired = true;
@@ -4094,6 +4103,7 @@ function checkWriting(triggeredByTimer) {
   elements.writingFeedback.hidden = true;
   elements.writingFeedback.innerHTML = "";
   elements.writingResultsButton.hidden = false;
+  assessmentIntegrity.useRenderedScreen("writing");
 }
 
 function handleWritingResultsAction() {
@@ -4116,11 +4126,13 @@ function handleWritingResultsAction() {
 }
 
 function blockWritingTextTransfer(event) {
+  if (event.type === "paste") assessmentIntegrity.recordWritingPaste();
   event.preventDefault();
 }
 
 function blockWritingBeforeInput(event) {
   if (event.inputType === "insertFromPaste" || event.inputType === "insertFromDrop") {
+    if (event.inputType === "insertFromPaste") assessmentIntegrity.recordWritingPaste();
     event.preventDefault();
   }
 }
@@ -4590,6 +4602,7 @@ function buildSubmissionPayload() {
 
   return {
     attemptId: state.attemptId,
+    integrity: assessmentIntegrity.complete(),
     submittedAt: new Date().toISOString(),
     studentName: state.student.name,
     studentAge: state.student.age,
@@ -4757,6 +4770,7 @@ function showResults() {
 }
 
 function resetState() {
+  assessmentIntegrity.reset();
   stopWritingTimer();
   state.attemptId = createAttemptId();
   state.student = createEmptyStudent();
