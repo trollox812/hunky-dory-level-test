@@ -146,7 +146,8 @@ const assessmentIntegrity = (() => {
   }
 
   document.addEventListener("visibilitychange", trackVisibility);
-  shell.addEventListener("copy", event => {
+  document.addEventListener("copy", event => {
+    if (event.target.closest?.("input, textarea, [contenteditable]")) return;
     if (!startedAt || completedAt) return;
     const selection = window.getSelection();
     const screen = shell.querySelector(".screen.active");

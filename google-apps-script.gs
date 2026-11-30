@@ -27,9 +27,10 @@ function doPost(e) {
     lock.waitLock(30000);
 
     const properties = PropertiesService.getScriptProperties();
-    const sheet = SpreadsheetApp
-      .openById(properties.getProperty("RESULTS_SPREADSHEET_ID") ||
-        "1DQKketDHjco_qsyc4jTFfALkXLomlij_srDC5gf0JyA")
+    const spreadsheetId = properties.getProperty("RESULTS_SPREADSHEET_ID");
+    if (!spreadsheetId) throw new Error("Set the RESULTS_SPREADSHEET_ID script property.");
+
+    const sheet = SpreadsheetApp.openById(spreadsheetId)
       .getSheetByName(properties.getProperty("RESULTS_SHEET_NAME") || "Sheet1");
 
     if (!sheet) throw new Error("Results sheet was not found.");
@@ -62,38 +63,40 @@ function doPost(e) {
       sheetText(data.levelFailed),
       scores.A0, scores.A1, scores.A2, scores.B1, scores.B2,
       sheetText(data.cumulativePercent),
-      sheetText(data.writtenResponse || data.writingResponseText)
+      sheetText(data.writtenResponse || data.writingResponseText || data.writingForMarking)
     ];
 
     if (data.integrity && data.integrity.version === 1) {
       const attemptId = typeof data.attemptId === "string" ? data.attemptId : "";
-      const firstNewColumn = headers.length + 1;
-      const existingIntegrityHeaders = headers.slice();
-      for (const [heading, field] of INTEGRITY_FIELDS) {
-        const matches = existingIntegrityHeaders.filter(header => header === heading);
-        if (matches.length > 1) throw new Error("Duplicate integrity column: " + heading);
-        let index = headers.indexOf(heading);
-        if (index === -1) {
-          index = headers.length;
-          headers.push(heading);
-        }
-        const value = field === "attemptId" ? attemptId : data.integrity[field];
-        row[index] = typeof value === "number" && Number.isFinite(value) ? value : sheetText(value);
+      const headings = INTEGRITY_FIELDS.map(([heading]) => heading);
+      const firstIndex = headers.indexOf(headings[0]);
+      const existingHeaderCount = headers.filter(heading => headings.includes(heading)).length;
+      const initialise = existingHeaderCount === 0;
+      if (!initialise && (firstIndex < RESULT_HEADERS.length ||
+          existingHeaderCount !== headings.length ||
+          !headings.every((heading, offset) => headers[firstIndex + offset] === heading))) {
+        throw new Error("Existing integrity headings overlap with the new report layout.");
       }
 
-      const attemptColumn = headers.indexOf("Assessment attempt ID") + 1;
-      if (attemptId && attemptColumn < firstNewColumn && sheet.getLastRow() > 1) {
+      const startIndex = initialise ? headers.length : firstIndex;
+      const attemptColumn = startIndex + 1;
+      if (!initialise && attemptId && sheet.getLastRow() > 1) {
         const previouslySaved = sheet.getRange(2, attemptColumn, sheet.getLastRow() - 1)
           .createTextFinder(attemptId).matchEntireCell(true).findNext();
         if (previouslySaved) return jsonResponse({ status: "success", integrityVersion: 1 });
       }
 
-      const newHeaders = headers.slice(firstNewColumn - 1);
-      if (newHeaders.length) {
-        const extraColumns = headers.length - sheet.getMaxColumns();
+      if (initialise) {
+        const extraColumns = headers.length + headings.length - sheet.getMaxColumns();
         if (extraColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), extraColumns);
-        sheet.getRange(1, firstNewColumn, 1, newHeaders.length).setValues([newHeaders]);
+        sheet.getRange(1, attemptColumn, 1, headings.length).setValues([headings]);
       }
+
+      INTEGRITY_FIELDS.forEach(([, field], offset) => {
+        const value = field === "attemptId" ? attemptId : data.integrity[field];
+        row[startIndex + offset] =
+          typeof value === "number" && Number.isFinite(value) ? value : sheetText(value);
+      });
     }
 
     // Include empty cells for any staff columns between the original and new fields.
