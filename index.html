@@ -1,14 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" translate="no" class="notranslate">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google" content="notranslate" />
     <title>Hunky Dory Online Level Test</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <div class="app-shell">
-      <main class="test-shell">
+      <main class="test-shell notranslate" translate="no">
         <section id="landing-screen" class="screen active">
           <div class="hero-layout">
             <div class="hero-copy">
@@ -125,11 +126,46 @@
             </p>
             <ul class="instruction-list">
               <li>Answer all the questions in each round.</li>
-              <li>If you do not know the answer, choose "I don't know."</li>
               <li>Each round has 12 questions, then a short reading section.</li>
               <li>After reading, the app decides whether you are ready for the next level.</li>
               <li>At the end, there is a short writing task with feedback.</li>
             </ul>
+            <div class="integrity-notice">
+              <h3>Before you begin</h3>
+              <p>This test helps us find the most suitable English class for you.</p>
+              <ul class="instruction-list">
+                <li>Complete the test independently.</li>
+                <li>Do not use translation tools.</li>
+                <li>Do not use AI tools or dictionaries.</li>
+                <li>Do not ask another person for answers.</li>
+                <li>If you do not know an answer, choose “I don't know.”</li>
+              </ul>
+              <p>Please answer honestly. Your results will help us place you in the right class.</p>
+              <details lang="ko" translate="no" class="notranslate">
+                <summary>한국어 안내</summary>
+                <p>이 테스트는 학생에게 가장 적합한 영어 수업을 찾기 위한 것입니다.</p>
+                <ul>
+                  <li>테스트는 혼자서 진행해 주세요.</li>
+                  <li>번역 도구를 사용하지 마세요.</li>
+                  <li>AI 도구나 사전을 사용하지 마세요.</li>
+                  <li>다른 사람에게 답을 묻지 마세요.</li>
+                  <li>답을 모르면 “I don't know.”를 선택하세요.</li>
+                </ul>
+                <p>솔직하게 답해 주세요. 결과는 알맞은 수업을 배정하는 데 사용됩니다.</p>
+              </details>
+              <details lang="zh-Hans" translate="no" class="notranslate">
+                <summary>简体中文说明</summary>
+                <p>本测试帮助我们为您选择最合适的英语课程。</p>
+                <ul>
+                  <li>请独立完成测试。</li>
+                  <li>请勿使用翻译工具。</li>
+                  <li>请勿使用人工智能工具或词典。</li>
+                  <li>请勿向他人询问答案。</li>
+                  <li>如果不知道答案，请选择“I don't know.”。</li>
+                </ul>
+                <p>请如实作答。测试结果将帮助我们为您安排合适的课程。</p>
+              </details>
+            </div>
             <button id="welcome-next-button" class="primary-button">
               Let's start!
             </button>
@@ -154,8 +190,8 @@
             <h2 id="reading-title">Reading</h2>
             <p id="reading-instructions" class="lead-text"></p>
 
-            <div id="reading-passage" class="reading-passage"></div>
-            <div id="reading-question-list" class="reading-question-list"></div>
+            <div id="reading-passage" data-assessment-copy class="reading-passage"></div>
+            <div id="reading-question-list" data-assessment-copy class="reading-question-list"></div>
             <p id="reading-message" class="form-message" hidden></p>
 
             <button id="reading-submit-button" class="primary-button">
@@ -174,9 +210,9 @@
               <div id="round-chip" class="round-chip"></div>
             </div>
 
-            <h2 id="question-prompt" class="question-heading"></h2>
+            <h2 id="question-prompt" data-assessment-copy class="question-heading"></h2>
 
-            <div id="choice-list" class="choice-list" role="list"></div>
+            <div id="choice-list" data-assessment-copy class="choice-list" role="list"></div>
 
             <button id="question-ok-button" class="primary-button" hidden>
               OK

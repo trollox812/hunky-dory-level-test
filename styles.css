@@ -1864,3 +1864,13 @@ select.text-input {
     max-width: 100%;
   }
 }
+
+.integrity-notice {
+  text-align: start;
+  margin-block: 1.25rem;
+}
+
+.integrity-notice summary {
+  cursor: pointer;
+  padding-block: 0.35rem;
+}
