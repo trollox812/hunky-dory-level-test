@@ -6,6 +6,14 @@ module.exports = async function handler(req, res) {
     return;
   }
 
+  // Preview and local deployments must never send assessment records upstream.
+  if (process.env.VERCEL_ENV !== "production") {
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ status: "success", preview: true }));
+    return;
+  }
+
   const googleScriptUrl =
     "https://script.google.com/macros/s/AKfycbyhJFlcfxKMmG4Im3ktFjgZMVnfUfQx4QHgMnrYVinVh7XS8q2hIGsyX7byPOd808fL/exec";
 

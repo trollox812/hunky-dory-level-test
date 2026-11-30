@@ -4666,10 +4666,6 @@ function buildSubmissionPayload() {
 async function submitResults(data) {
   const submissionUrls = RESULTS_SUBMISSION_URLS.slice();
 
-  if (GOOGLE_SCRIPT_URL && submissionUrls.indexOf(GOOGLE_SCRIPT_URL) === -1) {
-    submissionUrls.push(GOOGLE_SCRIPT_URL);
-  }
-
   let lastError = null;
 
   for (let index = 0; index < submissionUrls.length; index += 1) {
@@ -4741,11 +4737,18 @@ async function syncSubmissionToGoogleSheets() {
   setSubmissionStatus("pending", "Sending this result to Google Sheets...");
 
   try {
+    let preview = false;
     for (let index = 0; index < queue.length; index += 1) {
-      await submitResults(queue[index]);
+      const result = await submitResults(queue[index]);
+      preview = result.preview === true;
     }
 
     clearPendingSubmissions();
+    if (preview) {
+      document.querySelector("#preview-result-note").hidden = false;
+      setSubmissionStatus("sent", "Preview completed. No result was sent to Google Sheets.");
+      return;
+    }
     setSubmissionStatus("sent", "Result saved to Google Sheets.");
   } catch (error) {
     savePendingSubmissions(queue);
