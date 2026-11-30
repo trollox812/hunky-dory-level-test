@@ -1864,3 +1864,44 @@ select.text-input {
     max-width: 100%;
   }
 }
+
+.integrity-notice {
+  text-align: start;
+  margin-block: 1.25rem;
+}
+
+.integrity-notice summary {
+  cursor: pointer;
+  padding-block: 0.35rem;
+}
+
+.translation-warning {
+  box-sizing: border-box;
+  width: min(42rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: clamp(1rem, 4vw, 2rem);
+  overflow: auto;
+  border: 0;
+  border-radius: 1rem;
+}
+
+.translation-warning::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.translation-warning:not([open]) {
+  display: none;
+}
+
+.translation-warning-fallback[open] {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  margin: auto;
+  height: max-content;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 65%);
+}
+
+.test-shell[aria-hidden="true"] {
+  pointer-events: none;
+}

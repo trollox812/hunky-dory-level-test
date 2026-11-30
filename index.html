@@ -1,14 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" translate="no" class="notranslate">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="google" content="notranslate" />
     <title>Hunky Dory Online Level Test</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <div class="app-shell">
-      <main class="test-shell">
+      <main class="test-shell notranslate" translate="no">
         <section id="landing-screen" class="screen active">
           <div class="hero-layout">
             <div class="hero-copy">
@@ -125,11 +126,49 @@
             </p>
             <ul class="instruction-list">
               <li>Answer all the questions in each round.</li>
-              <li>If you do not know the answer, choose "I don't know."</li>
               <li>Each round has 12 questions, then a short reading section.</li>
               <li>After reading, the app decides whether you are ready for the next level.</li>
               <li>At the end, there is a short writing task with feedback.</li>
             </ul>
+            <div class="integrity-notice">
+              <h3>Before you begin</h3>
+              <p>This test helps us find the most suitable English class for you.</p>
+              <ul class="instruction-list">
+                <li>Complete the test independently.</li>
+                <li>Do not use translation tools.</li>
+                <li>Do not use AI tools or dictionaries.</li>
+                <li>Do not ask another person for answers.</li>
+                <li>If you do not know an answer, choose “I don't know.”</li>
+              </ul>
+              <p>Please answer honestly. Your results will help us place you in the right class.</p>
+              <p>Staff can review translation signals, copy or paste attempts and time away from the test. These do not change your score.</p>
+              <details lang="ko" translate="no" class="notranslate">
+                <summary>한국어 안내</summary>
+                <p>이 테스트는 학생에게 가장 적합한 영어 수업을 찾기 위한 것입니다.</p>
+                <ul>
+                  <li>테스트는 혼자서 진행해 주세요.</li>
+                  <li>번역 도구를 사용하지 마세요.</li>
+                  <li>AI 도구나 사전을 사용하지 마세요.</li>
+                  <li>다른 사람에게 답을 묻지 마세요.</li>
+                  <li>답을 모르면 “I don't know.”를 선택하세요.</li>
+                </ul>
+                <p>솔직하게 답해 주세요. 결과는 알맞은 수업을 배정하는 데 사용됩니다.</p>
+                <p>담당 교사는 번역 감지 기록, 복사 및 붙여넣기 시도, 시험 화면을 벗어난 시간을 확인할 수 있습니다. 이 기록은 점수에 영향을 주지 않습니다.</p>
+              </details>
+              <details lang="zh-Hans" translate="no" class="notranslate">
+                <summary>简体中文说明</summary>
+                <p>本测试帮助我们为您选择最合适的英语课程。</p>
+                <ul>
+                  <li>请独立完成测试。</li>
+                  <li>请勿使用翻译工具。</li>
+                  <li>请勿使用人工智能工具或词典。</li>
+                  <li>请勿向他人询问答案。</li>
+                  <li>如果不知道答案，请选择“I don't know.”。</li>
+                </ul>
+                <p>请如实作答。测试结果将帮助我们为您安排合适的课程。</p>
+                <p>工作人员可以查看翻译提示、复制或粘贴尝试以及离开测试页面的时间。这些记录不会影响您的分数。</p>
+              </details>
+            </div>
             <button id="welcome-next-button" class="primary-button">
               Let's start!
             </button>
@@ -154,8 +193,8 @@
             <h2 id="reading-title">Reading</h2>
             <p id="reading-instructions" class="lead-text"></p>
 
-            <div id="reading-passage" class="reading-passage"></div>
-            <div id="reading-question-list" class="reading-question-list"></div>
+            <div id="reading-passage" data-assessment-copy class="reading-passage"></div>
+            <div id="reading-question-list" data-assessment-copy class="reading-question-list"></div>
             <p id="reading-message" class="form-message" hidden></p>
 
             <button id="reading-submit-button" class="primary-button">
@@ -174,9 +213,9 @@
               <div id="round-chip" class="round-chip"></div>
             </div>
 
-            <h2 id="question-prompt" class="question-heading"></h2>
+            <h2 id="question-prompt" data-assessment-copy class="question-heading"></h2>
 
-            <div id="choice-list" class="choice-list" role="list"></div>
+            <div id="choice-list" data-assessment-copy class="choice-list" role="list"></div>
 
             <button id="question-ok-button" class="primary-button" hidden>
               OK
@@ -307,12 +346,29 @@
             <p class="support-copy">
               You can now close this page.
             </p>
+            <p id="preview-result-note" class="support-copy" role="status" hidden>
+              Preview completed. No result was sent to Google Sheets.
+            </p>
           </div>
         </section>
       </main>
     </div>
 
+    <dialog id="translation-warning" class="translation-warning notranslate" lang="en"
+      translate="no" role="dialog" aria-modal="true" aria-labelledby="translation-warning-title">
+      <h2 id="translation-warning-title">Restore the original English</h2>
+      <p>This English level test must be completed in English without translation or outside assistance. Please turn off your browser's translation feature before continuing.</p>
+      <p lang="ko" translate="no" class="notranslate">이 영어 레벨 테스트는 번역 기능이나 외부의 도움 없이 영어로 진행해야 합니다. 계속하려면 브라우저의 번역 기능을 꺼 주세요.</p>
+      <p lang="zh-Hans" translate="no" class="notranslate">本英语水平测试必须使用英语独立完成，不得使用翻译功能或外部帮助。请关闭浏览器的翻译功能后继续。</p>
+      <p>Open your browser’s translation menu and choose <strong>Show original</strong> or <strong>English (original)</strong>. Keep this page open to retain your answers. Then select <strong>Check and continue</strong>.</p>
+      <p lang="ko">브라우저 번역 메뉴에서 원문 보기 또는 영어(원문)를 선택하세요. 답을 유지하려면 페이지를 닫거나 새로고침하지 마세요. 그런 다음 아래 버튼을 누르세요.</p>
+      <p lang="zh-Hans">请在浏览器翻译菜单中选择“显示原文”或“英语（原文）”。请保持此页面打开并不要刷新，以保留答案。然后点击下方按钮。</p>
+      <button id="translation-recheck" class="primary-button" type="button" autofocus>Check and continue</button>
+      <p id="translation-recheck-status" role="status"></p>
+    </dialog>
+
     <script src="./config.js"></script>
+    <script src="./assessment-integrity.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>
