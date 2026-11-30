@@ -197,6 +197,26 @@ const { chromium } = require("playwright");
       console.log(locale + " | " + payload.finalLevelCode + " | " + payload.integrity.status);
       await context.close();
     }
+    const fallback = await browser.newPage();
+    await fallback.route("**/*", route => new URL(route.request().url()).origin ===
+      "http://127.0.0.1:8765" ? route.continue() : route.abort());
+    await fallback.addInitScript(() => {
+      HTMLDialogElement.prototype.showModal = undefined;
+    });
+    await fallback.goto("http://127.0.0.1:8765/");
+    await fallback.evaluate(() => {
+      beginFirstRoundFlow();
+      document.documentElement.classList.add("translated-ltr");
+    });
+    await fallback.locator(".translation-warning-fallback[open]").waitFor();
+    assert.equal(await fallback.evaluate(() => document.activeElement.id), "translation-recheck");
+    assert.equal(await fallback.locator(".test-shell").getAttribute("aria-hidden"), "true");
+    await fallback.evaluate(() => document.documentElement.classList.remove("translated-ltr"));
+    await fallback.locator("#translation-recheck").click();
+    assert.equal(await fallback.locator(".test-shell").getAttribute("aria-hidden"), null);
+    await fallback.locator("#transition-continue-button").click();
+    await fallback.locator("#question-screen.active").waitFor();
+    console.log("Legacy dialog fallback | renewed access after restoring English");
   } finally {
     await browser.close();
   }

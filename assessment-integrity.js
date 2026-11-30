@@ -3,6 +3,8 @@ const assessmentIntegrity = (() => {
   const shell = document.querySelector(".test-shell");
   const warning = document.querySelector("#translation-warning");
   const recheckStatus = document.querySelector("#translation-recheck-status");
+  const recheckButton = document.querySelector("#translation-recheck");
+  const nativeDialog = typeof warning.showModal === "function";
   const watchedContent = {
     transition: "#transition-title, #transition-text, #transition-continue-button",
     question: "#level-kicker, #question-progress, #question-prompt, #choice-list",
@@ -26,6 +28,7 @@ const assessmentIntegrity = (() => {
   let lastSignal;
   let paused;
   let deferredAdvance;
+  let previousFocus;
 
   function reset() {
     startedAt = null;
@@ -47,7 +50,7 @@ const assessmentIntegrity = (() => {
     lastSignal = null;
     paused = false;
     deferredAdvance = null;
-    if (warning.open) warning.close();
+    if (warning.hasAttribute("open")) closeWarning();
   }
 
   function trackVisibility() {
@@ -105,7 +108,15 @@ const assessmentIntegrity = (() => {
       paused = true;
       counts.translationWarnings += 1;
       recheckStatus.textContent = "";
-      warning.showModal();
+      if (nativeDialog) {
+        warning.showModal();
+      } else {
+        previousFocus = document.activeElement;
+        shell.setAttribute("aria-hidden", "true");
+        warning.classList.add("translation-warning-fallback");
+        warning.setAttribute("open", "");
+        recheckButton.focus();
+      }
     }
     return !paused;
   }
@@ -115,8 +126,22 @@ const assessmentIntegrity = (() => {
     else deferredAdvance = advance;
   }
 
+  function closeWarning() {
+    if (nativeDialog) {
+      warning.close();
+    } else {
+      warning.removeAttribute("open");
+      shell.removeAttribute("aria-hidden");
+      previousFocus?.focus();
+      previousFocus = null;
+    }
+  }
+
   warning.addEventListener("cancel", event => event.preventDefault());
-  document.querySelector("#translation-recheck").addEventListener("click", () => {
+  warning.addEventListener("keydown", event => {
+    if (!nativeDialog && event.key === "Tab") event.preventDefault();
+  });
+  recheckButton.addEventListener("click", () => {
     check();
     if (translationSignal()) {
       recheckStatus.textContent =
@@ -124,7 +149,7 @@ const assessmentIntegrity = (() => {
       return;
     }
     paused = false;
-    warning.close();
+    closeWarning();
     const advance = deferredAdvance;
     deferredAdvance = null;
     if (advance) advance();
