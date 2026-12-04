@@ -23,6 +23,14 @@ const engine = process.env.ASSESSMENT_BROWSER === "webkit" ? webkit : chromium;
       let payload;
       let readingRequests = 0;
       let writingRequests = 0;
+      let releaseWritingImage;
+      const delayedWritingImage = new Promise(resolve => { releaseWritingImage = resolve; });
+      let readingRequested;
+      let writingRequested;
+      const preloaded = Promise.all([
+        new Promise(resolve => { readingRequested = resolve; }),
+        new Promise(resolve => { writingRequested = resolve; })
+      ]);
       page.on("pageerror", error => errors.push(error));
       await context.route("**/*", async route => {
         const url = new URL(route.request().url());
@@ -33,14 +41,16 @@ const engine = process.env.ASSESSMENT_BROWSER === "webkit" ? webkit : chromium;
         }
         if (locale === "en-GB" && url.pathname.endsWith("/a0-reading-notices.jpg")) {
           readingRequests += 1;
+          readingRequested();
           if (readingRequests <= 3) {
             return route.fulfill({ contentType: "image/jpeg", body: "Damaged image" });
           }
         }
         if (locale === "en-GB" && url.pathname.endsWith("/a0-look-answer-apple.jpeg")) {
           writingRequests += 1;
+          writingRequested();
           if (writingRequests === 1) return route.abort("failed");
-          await new Promise(resolve => setTimeout(resolve, 2100));
+          await Promise.all([delayedWritingImage, new Promise(resolve => setTimeout(resolve, 2100))]);
         }
         return route.continue();
       });
@@ -63,6 +73,12 @@ const engine = process.env.ASSESSMENT_BROWSER === "webkit" ? webkit : chromium;
       await page.locator(".integrity-notice summary").last().click();
       await page.click("#welcome-next-button");
       await page.click("#transition-continue-button");
+      if (locale === "en-GB") {
+        // These responses cannot be triggered by entering reading or writing yet.
+        await Promise.race([preloaded, page.waitForFunction(() => false, null, { timeout: 5000 })]);
+        assert.equal(await page.evaluate(() => state.responses.length), 0);
+        assert.ok(writingRequests >= 1);
+      }
 
       if (locale === "ko-KR") {
         await page.evaluate(() => {
@@ -165,8 +181,10 @@ const engine = process.env.ASSESSMENT_BROWSER === "webkit" ? webkit : chromium;
             assert.equal(await page.evaluate(() => state.writingTimer.intervalId), null);
             await page.evaluate(() => checkWriting());
             assert.equal(await page.evaluate(() => state.writing), null);
+            releaseWritingImage();
           }
           await page.locator("#writing-screen.active").waitFor();
+          await page.waitForFunction(() => state.writingTimer.intervalId !== null);
           assert.equal(await page.locator("#a0-writing-list img").count(), 7);
           assert.ok(await page.locator("#a0-writing-list img").evaluateAll(images =>
             images.every(image => image.complete && image.naturalWidth > 0)));
@@ -282,7 +300,7 @@ const engine = process.env.ASSESSMENT_BROWSER === "webkit" ? webkit : chromium;
       }, index);
       await fallback.locator("#writing-screen.active").waitFor();
       assert.equal(await fallback.locator("#writing-image").evaluate(image => image.naturalWidth > 0), true);
-      assert.ok(await fallback.evaluate(() => state.writingTimer.intervalId !== null));
+      await fallback.waitForFunction(() => state.writingTimer.intervalId !== null);
     }
     console.log("40 decoded assessment JPEGs | picture writing gates checked for A1–B1");
   } finally {

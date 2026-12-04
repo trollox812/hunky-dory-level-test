@@ -5,7 +5,7 @@ const assessmentImages = (() => {
   const maxEvents = 60;
   let events = [];
   let omittedEvents = 0;
-  let activeBatch;
+  const batches = new Map();
 
   function record(source, section, level, attempt, started, outcome) {
     const elapsedMilliseconds = Math.round(performance.now() - started);
@@ -49,19 +49,23 @@ const assessmentImages = (() => {
     });
   }
 
-  async function load(sources, section, level, ready, update, failed) {
-    const batch = { images: new Map(), attempts: new Map(), busy: false };
-    activeBatch = batch;
+  function getBatch(sources, section, level) {
     const uniqueSources = [...new Set(sources.filter(Boolean))];
+    const key = JSON.stringify([section, level, uniqueSources]);
+    if (batches.has(key)) return batches.get(key);
+    const batch = { images: new Map(), attempts: new Map(), status: "idle", view: null, run };
+    batches.set(key, batch);
+    const current = () => batches.get(key) === batch;
+    const update = () => batch.view?.update(batch.images.size, uniqueSources.length);
 
     async function run() {
-      if (batch.busy || activeBatch !== batch) return;
-      batch.busy = true;
-      update(batch.images.size, uniqueSources.length);
+      if (batch.status === "loading" || !current()) return;
+      batch.status = "loading";
+      update();
       const pending = uniqueSources.filter(source => !batch.images.has(source));
 
       async function worker() {
-        while (pending.length && activeBatch === batch) {
+        while (pending.length && current()) {
           const source = pending.shift();
           const originalUrl = new URL(source, document.baseURI);
           const url = new URL(originalUrl.href);
@@ -77,17 +81,17 @@ const assessmentImages = (() => {
             const started = performance.now();
             try {
               const image = await loadImage(url);
-              if (activeBatch !== batch) return;
+              if (!current()) return;
               record(originalUrl, section, level, attempt, started, "loaded");
               batch.images.set(source, image);
-              update(batch.images.size, uniqueSources.length);
+              update();
               break;
             } catch (reason) {
-              if (activeBatch !== batch) return;
+              if (!current()) return;
               record(originalUrl, section, level, attempt, started, reason);
               if (retry < maxAttempts - 1) {
                 await new Promise(resolve => window.setTimeout(resolve, 400 * (retry + 1)));
-                if (activeBatch !== batch) return;
+                if (!current()) return;
               }
             }
           }
@@ -95,13 +99,39 @@ const assessmentImages = (() => {
       }
 
       await Promise.all(pending.slice(0, 3).map(worker));
-      if (activeBatch !== batch) return;
-      batch.busy = false;
-      if (batch.images.size === uniqueSources.length) ready(batch.images);
-      else failed(run);
+      if (!current()) return;
+      if (batch.images.size === uniqueSources.length) {
+        batch.status = "ready";
+        batch.view?.ready(batch.images);
+        batch.view = null;
+      } else {
+        batch.status = "failed";
+        batch.view?.failed(run);
+      }
     }
 
-    await run();
+    return batch;
+  }
+
+  function preload(sources, section, level) {
+    if (!sources.some(Boolean)) return;
+    const batch = getBatch(sources, section, level);
+    if (batch.status === "idle") void batch.run();
+  }
+
+  function load(sources, section, level, ready, update, failed) {
+    const batch = getBatch(sources, section, level);
+    if (batch.status === "ready") {
+      ready(batch.images);
+      return;
+    }
+    batch.view = { ready, update, failed };
+    if (batch.status === "idle") void batch.run();
+    else {
+      const total = new Set(sources.filter(Boolean)).size;
+      update(batch.images.size, total);
+      if (batch.status === "failed") failed(batch.run);
+    }
   }
 
   function report() {
@@ -115,10 +145,10 @@ const assessmentImages = (() => {
   }
 
   function reset() {
-    activeBatch = null;
+    batches.clear();
     events = [];
     omittedEvents = 0;
   }
 
-  return { load, report, reset };
+  return { preload, load, report, reset };
 })();

@@ -9,8 +9,8 @@ The failing academy requests included the A0 reading notice used immediately aft
 ## Changes
 
 - Keep the same pictures, filenames, assessments, mark schemes, placement logic and translation safeguards. The 40 referenced JPEGs were reduced from 11.61 MB to 4.68 MB in total. The median went from 276 KB to 105 KB and the largest from 603 KB to 226 KB. Thirty-two now meet the 150 KB target. The two larger text-bearing reading pictures retain 1440 px resolution and full chroma. Unreferenced assets and branding files were retained.
-- Preload only the pictures needed for the current task and present the decoded image elements. One loading screen tracks progress. There are up to three automatic attempts per image, with a 30-second limit per attempt and a fresh URL on retries. **Try again** reuses pictures that already loaded and retries only outstanding ones.
-- Neither reading nor writing can be submitted until its screen is active. The writing countdown begins after all required images decode. Existing progress remains in the open page during failures. Integrity classification and academic scoring are independent of technical diagnostics.
+- Start the round’s reading image and the seven mandatory A0 writing images in the background during grammar. Later writing images are preloaded after the prompt is selected. The app presents the decoded elements and skips the loading screen when the batch is ready. One loading screen tracks progress. There are up to three automatic attempts per image, with a 30-second limit per attempt and a fresh URL on retries. **Try again** reuses pictures that already loaded and retries only outstanding ones.
+- Neither reading nor writing can be submitted until its screen is active. The writing countdown begins after all required images decode and the browser has had a rendering opportunity with the writing screen visible. Existing progress remains in the open page during failures. Integrity classification and academic scoring are independent of technical diagnostics.
 - Results with slow or failed loads include a separate diagnostic record with the URL, section, level, timestamp, elapsed time, attempt and browser information. The replacement Apps Script appends a technical diagnostics column when needed. If automatic retries are exhausted, the student can download a report to share with staff even without completing the test. The downloaded report omits answers and student details.
 - The Vercel asset route caches successful images for one hour. Image URLs include a release version. Bump the version in `assessment-images.js` when replacing images. Retry query strings must be preserved through the proxy.
 
@@ -25,6 +25,19 @@ Controlled Chromium benchmark on the original and optimised files. Each number i
 | A2 market picture | 603 KB | 133 KB | 3.20 s | 0.83 s |
 
 KB units are decimal. Actual timing depends on the connection, cache state and retries.
+
+## Follow-up after the stylesheet recovered
+
+A second comparison made three GET requests for each of six representative JPEGs on both the academy and direct Vercel URLs. All 36 requests returned HTTP 200. Each pair matched in byte size and ETag. The academy path reported the `X-HD-Proxy` header and direct requests reported Vercel cache hits.
+
+| Path | Median first byte | Median total | Slowest total |
+| --- | ---: | ---: | ---: |
+| Academy public URL | 0.65 s | 1.13 s | 17.79 s |
+| Direct Vercel | 0.18 s | 0.28 s | 0.45 s |
+
+On the slowest academy request, the 412 KB Round 1 reading picture took 17.00 seconds to start arriving and 0.79 seconds to transfer after that. The paired request for the same JPEG took 0.31 seconds total on direct Vercel. Reducing bytes helps transfer time, especially for a batch. The 17-second wait was in the academy-side delivery path before transfer. Hosting and proxy logs are needed to distinguish a cache delay, proxy wait, or upstream connection delay inside that path.
+
+At a simulated 10 Mbps with 80 ms latency, using the same browser benchmark, the optimised A0 reading picture loaded and decoded in 0.29 seconds, the seven A0 writing pictures in 0.58 seconds, and the A2 market picture in 0.21 seconds. These medians are for browser download and decode in a controlled test. The 1–2 second goal still depends on the public proxy responding promptly, and is not verified for every live connection.
 
 ## Verification
 

@@ -2211,13 +2211,13 @@ function prepareAssessmentImages(sources, section, level, render) {
     return;
   }
 
-  elements.imageLoadingTitle.textContent = "Loading assessment pictures";
-  showScreen("imageLoading");
-  elements.imageLoadingTitle.focus();
-
-  void assessmentImages.load(required, section, level, images => {
+  assessmentImages.load(required, section, level, images => {
     assessmentIntegrity.advanceWhenClear(() => render(images));
   }, (loaded, total) => {
+    if (!elements.screens.imageLoading.classList.contains("active")) {
+      showScreen("imageLoading");
+      elements.imageLoadingTitle.focus();
+    }
     elements.imageRetryButton.hidden = true;
     elements.imageReportLink.hidden = true;
     const previousReport = elements.imageReportLink.getAttribute("href");
@@ -2332,6 +2332,13 @@ function renderQuestion() {
   const question = questions[state.questionIndex];
   const label = getLetterForIndex(state.questionIndex);
   const roundNumber = state.currentLevelIndex + 1;
+
+  if (state.questionIndex === 0) {
+    assessmentImages.preload([getCurrentReadingTask().imageSrc], "reading", level.code);
+    if (level.code === "A0") {
+      assessmentImages.preload(A0_LOOK_AND_ANSWER_PROMPTS.map(prompt => prompt.imageSrc), "writing", "A0");
+    }
+  }
 
   state.selectedChoice = null;
   elements.levelKicker.textContent = level.code + " " + level.name;
@@ -2867,8 +2874,18 @@ function renderWritingScreen(writingConfig, images) {
   elements.writingResultsButton.textContent = hasPendingNextLevel
     ? "Continue to " + LEVELS[state.pendingWritingNextLevelIndex].code
     : "Finish test";
+  const attemptId = state.attemptId;
+  state.writingTimer.remainingSeconds = WRITING_TIME_LIMIT_SECONDS;
+  state.writingTimer.expired = false;
+  renderWritingTimer();
   showScreen("writing");
-  startWritingTimer();
+  // Leave a rendering opportunity for the decoded pictures before starting the countdown.
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      if (state.attemptId === attemptId && !state.writing &&
+          elements.screens.writing.classList.contains("active")) startWritingTimer();
+    });
+  });
 }
 
 function getWritingTaskExpectation(levelCode) {
