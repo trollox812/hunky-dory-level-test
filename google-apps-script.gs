@@ -99,6 +99,25 @@ function doPost(e) {
       });
     }
 
+    const diagnostics = data.technicalDiagnostics;
+    if (diagnostics && diagnostics.version === 1 && Array.isArray(diagnostics.imageEvents) &&
+        diagnostics.imageEvents.length && diagnostics.imageEvents.length <= 60) {
+      const report = JSON.stringify(diagnostics);
+      if (report.length <= 30000) {
+        const heading = "Technical image diagnostics (JSON v1)";
+        const firstIndex = headers.indexOf(heading);
+        if (firstIndex === headers.lastIndexOf(heading)) {
+          const column = firstIndex === -1 ? Math.max(sheet.getLastColumn(), row.length) + 1 : firstIndex + 1;
+          if (firstIndex === -1) {
+            const extraColumns = column - sheet.getMaxColumns();
+            if (extraColumns > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), extraColumns);
+            sheet.getRange(1, column).setValues([[heading]]);
+          }
+          row[column - 1] = report;
+        }
+      }
+    }
+
     // Include empty cells for any staff columns between the original and new fields.
     sheet.appendRow(Array.from({ length: row.length }, (_, index) => row[index] ?? ""));
     SpreadsheetApp.flush();

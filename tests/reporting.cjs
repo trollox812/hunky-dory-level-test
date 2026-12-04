@@ -124,6 +124,21 @@ assert.equal(rows[3][17], 0);
 assert.equal(rows[3].at(-1), 1200000);
 assert.equal(submit(legacy).status, "success");
 assert.equal(rows[4].length, 14);
+const diagnostics = {
+  version: 1, browser: "Fixture Browser", omittedEvents: 0,
+  imageEvents: [{ url: "https://example.invalid/assets/a0-reading-notices.jpg",
+    section: "reading", level: "A0", attempt: 1, elapsedMilliseconds: 1300,
+    outcome: "download error" }]
+};
+assert.equal(submit({ ...next, attemptId: "technical-attempt", technicalDiagnostics: diagnostics }).status,
+  "success");
+assert.equal(rows[0].at(-1), "Technical image diagnostics (JSON v1)");
+assert.deepEqual(JSON.parse(rows.at(-1).at(-1)), diagnostics);
+assert.equal(rows.at(-1)[16], "Review recommended");
+assert.equal(rows[1].length, headers.length);
+assert.equal(submit({ ...next, attemptId: "technical-attempt", technicalDiagnostics: diagnostics }).status,
+  "success");
+assert.equal(rows.length, 6);
 const empty = [];
 assert.equal(mockAppsScript(empty)(next).integrityVersion, 1);
 assert.equal(empty[0].length, empty[1].length);

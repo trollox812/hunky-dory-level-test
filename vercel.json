@@ -4,5 +4,16 @@
       "source": "/api/submit-results",
       "destination": "/api/submit-results.js"
     }
+  ],
+  "headers": [
+    {
+      "source": "/assets/:image*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    }
   ]
 }
