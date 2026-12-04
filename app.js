@@ -1100,7 +1100,7 @@ const GOOGLE_SCRIPT_URL =
     : "";
 const RESULTS_SUBMISSION_URLS =
   typeof window !== "undefined" && /^https?:$/i.test(window.location.protocol)
-    ? ["/api/submit-results", "/api/submit-results.js"]
+    ? ["./api/submit-results", "./api/submit-results.js"]
     : GOOGLE_SCRIPT_URL
       ? [GOOGLE_SCRIPT_URL]
       : [];
@@ -1617,6 +1617,7 @@ const elements = {
     registration: document.querySelector("#registration-screen"),
     welcome: document.querySelector("#welcome-screen"),
     transition: document.querySelector("#transition-screen"),
+    imageLoading: document.querySelector("#image-loading-screen"),
     reading: document.querySelector("#reading-screen"),
     question: document.querySelector("#question-screen"),
     writing: document.querySelector("#writing-screen"),
@@ -1644,6 +1645,10 @@ const elements = {
   questionPrompt: document.querySelector("#question-prompt"),
   choiceList: document.querySelector("#choice-list"),
   questionOkButton: document.querySelector("#question-ok-button"),
+  imageLoadingTitle: document.querySelector("#image-loading-title"),
+  imageLoadingStatus: document.querySelector("#image-loading-status"),
+  imageRetryButton: document.querySelector("#image-retry-button"),
+  imageReportLink: document.querySelector("#image-report-link"),
   readingLevelNote: document.querySelector("#reading-level-note"),
   readingTitle: document.querySelector("#reading-title"),
   readingInstructions: document.querySelector("#reading-instructions"),
@@ -2199,15 +2204,48 @@ function setReadingMessage(message) {
   elements.readingMessage.textContent = message;
 }
 
-function renderReadingPassage(task) {
+function prepareAssessmentImages(sources, section, level, render) {
+  const required = sources.filter(Boolean);
+  if (!required.length) {
+    render(new Map());
+    return;
+  }
+
+  elements.imageLoadingTitle.textContent = "Loading assessment pictures";
+  showScreen("imageLoading");
+  elements.imageLoadingTitle.focus();
+
+  void assessmentImages.load(required, section, level, images => {
+    assessmentIntegrity.advanceWhenClear(() => render(images));
+  }, (loaded, total) => {
+    elements.imageRetryButton.hidden = true;
+    elements.imageReportLink.hidden = true;
+    elements.imageLoadingStatus.textContent =
+      "Pictures ready: " + loaded + " of " + total + ". Your answers are saved on this page.";
+  }, retry => {
+    elements.imageLoadingStatus.textContent =
+      "Some pictures could not load. Choose Try again to continue. Keep this page open to retain your answers.";
+    elements.imageRetryButton.onclick = retry;
+    elements.imageRetryButton.hidden = false;
+    elements.imageReportLink.hidden = false;
+  });
+}
+
+elements.imageReportLink.addEventListener("click", () => {
+  const previous = elements.imageReportLink.getAttribute("href");
+  if (previous) URL.revokeObjectURL(previous);
+  const report = new Blob([JSON.stringify(assessmentImages.report(), null, 2)], { type: "application/json" });
+  elements.imageReportLink.href = URL.createObjectURL(report);
+});
+
+function renderReadingPassage(task, images) {
   elements.readingPassage.innerHTML = "";
 
   if (task.imageSrc) {
-    const image = document.createElement("img");
+    const image = images.get(task.imageSrc);
     image.className =
       "reading-image" +
       (task.imageVariant ? " reading-image-" + task.imageVariant : "");
-    image.src = task.imageSrc;
     image.alt = task.imageAlt || task.title;
     elements.readingPassage.appendChild(image);
   }
@@ -2268,7 +2306,11 @@ function renderReadingQuestions(task) {
 function showReadingScreen() {
   const level = getCurrentLevel();
   const task = getCurrentReadingTask();
+  prepareAssessmentImages([task.imageSrc], "reading", level.code,
+    images => renderReadingScreen(level, task, images));
+}
 
+function renderReadingScreen(level, task, images) {
   state.readingSelections = {};
   elements.readingLevelNote.textContent =
     level.code +
@@ -2279,7 +2321,7 @@ function showReadingScreen() {
   elements.readingInstructions.textContent = task.instructions;
   elements.readingSubmitButton.disabled = false;
   setReadingMessage("");
-  renderReadingPassage(task);
+  renderReadingPassage(task, images);
   renderReadingQuestions(task);
   showScreen("reading");
 }
@@ -2415,7 +2457,7 @@ function calculatePlacementScore(grammarScore, readingResult) {
 }
 
 function submitReading() {
-  if (elements.readingSubmitButton.disabled) {
+  if (!elements.screens.reading.classList.contains("active") || elements.readingSubmitButton.disabled) {
     return;
   }
 
@@ -2678,7 +2720,7 @@ function startWritingTimer() {
   }, 1000);
 }
 
-function renderA0WritingSection() {
+function renderA0WritingSection(images) {
   elements.a0WritingList.innerHTML = "";
 
   A0_LOOK_AND_ANSWER_PROMPTS.forEach(function (prompt) {
@@ -2688,9 +2730,8 @@ function renderA0WritingSection() {
     const imageWrap = document.createElement("div");
     imageWrap.className = "a0-prompt-image-wrap";
 
-    const image = document.createElement("img");
+    const image = images.get(prompt.imageSrc);
     image.className = "a0-prompt-image";
-    image.src = prompt.imageSrc;
     image.alt = prompt.imageAlt;
     imageWrap.appendChild(image);
 
@@ -2755,12 +2796,20 @@ function renderWritingHints(level) {
 
 function showWritingScreen() {
   const writingConfig = getWritingPromptConfig();
+  const sources = writingConfig.code === "A0"
+    ? A0_LOOK_AND_ANSWER_PROMPTS.map(prompt => prompt.imageSrc)
+    : [writingConfig.writingImageSrc];
+  stopWritingTimer();
+  prepareAssessmentImages(sources, "writing", writingConfig.code,
+    images => renderWritingScreen(writingConfig, images));
+}
+
+function renderWritingScreen(writingConfig, images) {
   const isA0 = writingConfig.code === "A0";
   const hasPendingNextLevel =
     typeof state.pendingWritingNextLevelIndex === "number";
 
   state.writing = null;
-  stopWritingTimer();
   setWritingInputsDisabled(false);
   elements.writingCheckButton.disabled = false;
   elements.writingScreenTitle.textContent = isA0 ? "Look and answer" : "Writing task";
@@ -2780,7 +2829,7 @@ function showWritingScreen() {
     elements.writingStandardLayout.hidden = true;
     elements.a0WritingInstructions.textContent =
       "Look at each picture and answer. You can write one word or a short sentence.";
-    renderA0WritingSection();
+    renderA0WritingSection(images);
   } else {
     const writingIntro = writingConfig.writingImageSrc
       ? "Look at the picture and write for this level."
@@ -2794,10 +2843,12 @@ function showWritingScreen() {
     elements.writingInput.placeholder =
       writingConfig.writingPlaceholder || "Write here...";
     if (writingConfig.writingImageSrc) {
-      elements.writingImage.src = writingConfig.writingImageSrc;
-      elements.writingImage.alt =
-        writingConfig.writingImageAlt || writingConfig.writingPrompt;
-      elements.writingImage.hidden = false;
+      const image = images.get(writingConfig.writingImageSrc);
+      image.id = "writing-image";
+      image.className = "writing-image";
+      image.alt = writingConfig.writingImageAlt || writingConfig.writingPrompt;
+      elements.writingImage.replaceWith(image);
+      elements.writingImage = image;
       elements.writingImageFallback.hidden = true;
       elements.writingImageFallback.textContent = "";
     } else {
@@ -2816,8 +2867,8 @@ function showWritingScreen() {
   elements.writingResultsButton.textContent = hasPendingNextLevel
     ? "Continue to " + LEVELS[state.pendingWritingNextLevelIndex].code
     : "Finish test";
-  startWritingTimer();
   showScreen("writing");
+  startWritingTimer();
 }
 
 function getWritingTaskExpectation(levelCode) {
@@ -4056,7 +4107,7 @@ function analyzeWriting(text, levelCode) {
 }
 
 function checkWriting(triggeredByTimer) {
-  if (state.writing) {
+  if (!elements.screens.writing.classList.contains("active") || state.writing) {
     return;
   }
 
@@ -4107,6 +4158,7 @@ function checkWriting(triggeredByTimer) {
 }
 
 function handleWritingResultsAction() {
+  if (!elements.screens.writing.classList.contains("active") || !state.writing) return;
   if (typeof state.pendingWritingNextLevelIndex === "number") {
     const nextLevelIndex = state.pendingWritingNextLevelIndex;
     state.pendingWritingNextLevelIndex = null;
@@ -4603,6 +4655,7 @@ function buildSubmissionPayload() {
   return {
     attemptId: state.attemptId,
     integrity: assessmentIntegrity.complete(),
+    technicalDiagnostics: assessmentImages.report(),
     submittedAt: new Date().toISOString(),
     studentName: state.student.name,
     studentAge: state.student.age,
@@ -4670,7 +4723,7 @@ async function submitResults(data) {
 
   for (let index = 0; index < submissionUrls.length; index += 1) {
     const submissionUrl = submissionUrls[index];
-    const isSameOriginRelay = submissionUrl.indexOf("/") === 0;
+    const isSameOriginRelay = new URL(submissionUrl, document.baseURI).origin === window.location.origin;
 
     try {
       const response = await fetch(submissionUrl, {
@@ -4774,6 +4827,7 @@ function showResults() {
 
 function resetState() {
   assessmentIntegrity.reset();
+  assessmentImages.reset();
   stopWritingTimer();
   state.attemptId = createAttemptId();
   state.student = createEmptyStudent();

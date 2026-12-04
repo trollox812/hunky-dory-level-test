@@ -186,6 +186,15 @@
           </div>
         </section>
 
+        <section id="image-loading-screen" class="screen" aria-labelledby="image-loading-title">
+          <div class="content-card centered-card">
+            <h2 id="image-loading-title" tabindex="-1">Loading assessment pictures</h2>
+            <p id="image-loading-status" class="support-copy" role="status"></p>
+            <button id="image-retry-button" class="primary-button" type="button" hidden>Try again</button>
+            <a id="image-report-link" class="secondary-button" download="placement-test-image-report.json" hidden>Download technical report</a>
+          </div>
+        </section>
+
         <section id="reading-screen" class="screen">
           <div class="content-card wide-card reading-card">
             <div class="step-pill">Reading</div>
@@ -369,6 +378,7 @@
 
     <script src="./config.js"></script>
     <script src="./assessment-integrity.js"></script>
+    <script src="./assessment-images.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>
