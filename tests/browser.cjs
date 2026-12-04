@@ -1,12 +1,16 @@
-// Run with Playwright installed on Node's module path and Chromium available.
+// Run with Playwright installed on Node's module path.
 const assert = require("node:assert/strict");
-const { chromium } = require("playwright");
+const { chromium, webkit } = require("playwright");
+const fs = require("node:fs");
+const base = new URL(process.env.ASSESSMENT_TEST_URL || "http://127.0.0.1:8765/");
+const engine = process.env.ASSESSMENT_BROWSER === "webkit" ? webkit : chromium;
 
 (async () => {
-  const browser = await chromium.launch({
+  const browser = await engine.launch(engine === chromium ? {
     executablePath: process.env.CHROMIUM_PATH || undefined,
     args: ["--no-sandbox"]
-  });
+  } : {});
+  console.log(engine.name() + " " + browser.version());
   try {
     for (const [locale, viewport, highest] of [
       ["ko-KR", { width: 390, height: 844 }, true],
@@ -17,18 +21,31 @@ const { chromium } = require("playwright");
       const page = await context.newPage();
       const errors = [];
       let payload;
+      let readingRequests = 0;
+      let writingRequests = 0;
       page.on("pageerror", error => errors.push(error));
-      await context.route("**/*", route => {
+      await context.route("**/*", async route => {
         const url = new URL(route.request().url());
-        if (url.origin !== "http://127.0.0.1:8765") return route.abort();
-        if (url.pathname === "/api/submit-results") {
+        if (url.origin !== base.origin) return route.abort();
+        if (url.pathname === new URL("api/submit-results", base).pathname) {
           payload = route.request().postDataJSON();
           return route.fulfill({ json: { status: "success", preview: true } });
+        }
+        if (locale === "en-GB" && url.pathname.endsWith("/a0-reading-notices.jpg")) {
+          readingRequests += 1;
+          if (readingRequests <= 3) {
+            return route.fulfill({ contentType: "image/jpeg", body: "Damaged image" });
+          }
+        }
+        if (locale === "en-GB" && url.pathname.endsWith("/a0-look-answer-apple.jpeg")) {
+          writingRequests += 1;
+          if (writingRequests === 1) return route.abort("failed");
+          await new Promise(resolve => setTimeout(resolve, 2100));
         }
         return route.continue();
       });
 
-      await page.goto("http://127.0.0.1:8765/");
+      await page.goto(base.href);
       assert.equal(await page.locator("html").getAttribute("lang"), "en");
       assert.equal(await page.locator("html").getAttribute("translate"), "no");
       assert.equal(await page.locator('meta[name="google"]').getAttribute("content"), "notranslate");
@@ -119,7 +136,19 @@ const { chromium } = require("playwright");
           }, highest || level === 0);
           await page.locator("#choice-list button").nth(choice).click();
         }
+        if (level === 0 && locale === "en-GB") {
+          await page.locator("#image-retry-button").waitFor();
+          assert.equal(readingRequests, 3);
+          assert.equal(await page.locator("#reading-screen").isVisible(), false);
+          assert.equal(await page.locator("#image-report-link").isVisible(), true);
+          assert.equal(await page.evaluate(() => state.responses.length), 12);
+          await page.evaluate(() => submitReading());
+          assert.equal(await page.evaluate(() => state.readingResults.length), 0);
+          await page.locator("#image-retry-button").click();
+        }
         await page.locator("#reading-screen.active").waitFor();
+        assert.ok(await page.locator("#reading-passage img").evaluateAll(images =>
+          images.every(image => image.complete && image.naturalWidth > 0)));
         assert.ok(await page.locator("#reading-passage").locator("p, img").count());
         await page.locator("#reading-submit-button").click();
         assert.match(await page.locator("#reading-message").innerText(), /answer all/);
@@ -131,7 +160,16 @@ const { chromium } = require("playwright");
         }
         await page.locator("#reading-submit-button").click();
         if (level === 0) {
+          if (locale === "en-GB") {
+            await page.locator("#image-loading-screen.active").waitFor();
+            assert.equal(await page.evaluate(() => state.writingTimer.intervalId), null);
+            await page.evaluate(() => checkWriting());
+            assert.equal(await page.evaluate(() => state.writing), null);
+          }
           await page.locator("#writing-screen.active").waitFor();
+          assert.equal(await page.locator("#a0-writing-list img").count(), 7);
+          assert.ok(await page.locator("#a0-writing-list img").evaluateAll(images =>
+            images.every(image => image.complete && image.naturalWidth > 0)));
           const field = page.locator(".a0-prompt-input").first();
           await field.fill("Apple");
           assert.match(await page.locator("#writing-timer").innerText(), /2:|3:00/);
@@ -181,6 +219,16 @@ const { chromium } = require("playwright");
       assert.equal(payload.roundScores[0].placementScore, 12);
       assert.equal(payload.roundScores.at(-1).placementScore, highest ? 12 : 0);
       assert.ok(payload.writingScoreMax > 0);
+      if (locale === "en-GB") {
+        const events = payload.technicalDiagnostics.imageEvents;
+        assert.equal(readingRequests, 4);
+        assert.equal(writingRequests, 2);
+        assert.deepEqual(events.filter(event => event.section === "reading").map(event => event.attempt),
+          [1, 2, 3, 4]);
+        assert.ok(events.some(event => event.section === "writing" &&
+          event.attempt === 2 && event.outcome === "loaded" && event.elapsedMilliseconds >= 2000));
+        assert.ok(payload.technicalDiagnostics.browser);
+      }
       assert.ok(payload.integrity.durationMilliseconds > 0);
       assert.ok(Date.parse(payload.integrity.completedAt) >= Date.parse(payload.integrity.startedAt));
       const flagged = locale === "ko-KR";
@@ -199,11 +247,11 @@ const { chromium } = require("playwright");
     }
     const fallback = await browser.newPage();
     await fallback.route("**/*", route => new URL(route.request().url()).origin ===
-      "http://127.0.0.1:8765" ? route.continue() : route.abort());
+      base.origin ? route.continue() : route.abort());
     await fallback.addInitScript(() => {
       HTMLDialogElement.prototype.showModal = undefined;
     });
-    await fallback.goto("http://127.0.0.1:8765/");
+    await fallback.goto(base.href);
     await fallback.evaluate(() => {
       beginFirstRoundFlow();
       document.documentElement.classList.add("translated-ltr");
@@ -217,6 +265,26 @@ const { chromium } = require("playwright");
     await fallback.locator("#transition-continue-button").click();
     await fallback.locator("#question-screen.active").waitFor();
     console.log("Legacy dialog fallback | renewed access after restoring English");
+    const assets = [...new Set(Array.from(fs.readFileSync("app.js", "utf8")
+      .matchAll(/"(.\/assets\/[\w.-]+\.jpe?g)"/g), match => match[1]))];
+    const decoded = await fallback.evaluate(async paths => Promise.all(paths.map(async path => {
+      const image = new Image();
+      image.src = path;
+      await image.decode();
+      return image.naturalWidth > 0;
+    })), assets);
+    assert.equal(decoded.length, 40);
+    assert.ok(decoded.every(Boolean));
+    for (const index of [1, 2, 3]) {
+      await fallback.evaluate(level => {
+        state.finalLevelIndex = level;
+        showWritingScreen();
+      }, index);
+      await fallback.locator("#writing-screen.active").waitFor();
+      assert.equal(await fallback.locator("#writing-image").evaluate(image => image.naturalWidth > 0), true);
+      assert.ok(await fallback.evaluate(() => state.writingTimer.intervalId !== null));
+    }
+    console.log("40 decoded assessment JPEGs | picture writing gates checked for A1–B1");
   } finally {
     await browser.close();
   }

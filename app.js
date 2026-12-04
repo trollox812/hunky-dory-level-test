@@ -2220,6 +2220,11 @@ function prepareAssessmentImages(sources, section, level, render) {
   }, (loaded, total) => {
     elements.imageRetryButton.hidden = true;
     elements.imageReportLink.hidden = true;
+    const previousReport = elements.imageReportLink.getAttribute("href");
+    if (previousReport) {
+      URL.revokeObjectURL(previousReport);
+      elements.imageReportLink.removeAttribute("href");
+    }
     elements.imageLoadingStatus.textContent =
       "Pictures ready: " + loaded + " of " + total + ". Your answers are saved on this page.";
   }, retry => {
@@ -2227,16 +2232,11 @@ function prepareAssessmentImages(sources, section, level, render) {
       "Some pictures could not load. Choose Try again to continue. Keep this page open to retain your answers.";
     elements.imageRetryButton.onclick = retry;
     elements.imageRetryButton.hidden = false;
+    const report = new Blob([JSON.stringify(assessmentImages.report(), null, 2)], { type: "application/json" });
+    elements.imageReportLink.href = URL.createObjectURL(report);
     elements.imageReportLink.hidden = false;
   });
 }
-
-elements.imageReportLink.addEventListener("click", () => {
-  const previous = elements.imageReportLink.getAttribute("href");
-  if (previous) URL.revokeObjectURL(previous);
-  const report = new Blob([JSON.stringify(assessmentImages.report(), null, 2)], { type: "application/json" });
-  elements.imageReportLink.href = URL.createObjectURL(report);
-});
 
 function renderReadingPassage(task, images) {
   elements.readingPassage.innerHTML = "";
